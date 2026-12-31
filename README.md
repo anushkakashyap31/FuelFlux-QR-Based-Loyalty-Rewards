@@ -179,7 +179,7 @@ codes are generated with `secrets` from an unambiguous alphabet.
 ## API reference
 
 Base URL: `http://localhost:8000` locally. Interactive docs at `/docs`, 
-Postman collection: `docs/FuelFlux-QR-Loyalty.postman_collection.json`.
+Postman collection: `docs/FuelFlux QR Loyalty & Rewards API.postman_collection.json`.
 
 All errors use one envelope:
 `{"error": {"code": "VEHICLE_NOT_FOUND", "message": "...", "details": {...}}}`
