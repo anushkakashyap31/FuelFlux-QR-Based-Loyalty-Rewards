@@ -3,9 +3,11 @@
 A Standalone QR-based fuel Loyalty & Rewards module for FuelFlux — scan a station QR, earn points on every fill-up (₹10 = 1 point), and redeem a single-use ₹150 voucher at 150 points.
 A vehicle owner fills the fuel, scans the station QR code after a fuel fill-up, submits their details and fill-up amount, earns reward points proportional to the fill-up amount, and redeems a single-use ₹150 voucher at 150 points.
 
-*Live demo*: http://65.1.249.98
-*API docs (Swagger)*: http://65.1.249.98/docs
-*Repository*: https://github.com/anushkakashyap31/FuelFlux-QR-Based-Loyalty-Rewards
+**Live demo**: http://65.1.249.98
+
+**API docs (Swagger)**: http://65.1.249.98/docs
+
+**Repository**: https://github.com/anushkakashyap31/FuelFlux-QR-Based-Loyalty-Rewards
 
 ## Features
 
