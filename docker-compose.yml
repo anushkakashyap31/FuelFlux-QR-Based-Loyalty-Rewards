@@ -1,0 +1,45 @@
+# FuelFlux QR Loyalty & Rewards — Docker Compose stack
+# Usage:  docker compose up --build
+# App:    http://localhost:8000   (API docs at /docs)
+#
+# For AWS EC2, set PUBLIC_BASE_URL to the instance public URL and change
+# POSTGRES_PASSWORD (via a .env file next to this compose file).
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-fuelflux_rewards}
+      POSTGRES_USER: ${POSTGRES_USER:-fuelflux}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me-in-production}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fuelflux} -d ${POSTGRES_DB:-fuelflux_rewards}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      REWARD_EARN_RATE_PER_INR: ${REWARD_EARN_RATE_PER_INR:-0.1}
+      REWARD_THRESHOLD_POINTS: ${REWARD_THRESHOLD_POINTS:-150}
+      REWARD_DISCOUNT_VALUE_INR: ${REWARD_DISCOUNT_VALUE_INR:-150}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8000}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
+      SEED_ON_STARTUP: ${SEED_ON_STARTUP:-true}
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-fuelflux}:${POSTGRES_PASSWORD:-change-me-in-production}@db:5432/${POSTGRES_DB:-fuelflux_rewards}
+
+volumes:
+  postgres_data:
