@@ -1,9 +1,20 @@
-# FuelFlux QR Loyalty & Rewards
+# FuelFlux QR Based Loyalty & Rewards
 
 A Standalone QR-based fuel Loyalty & Rewards module for FuelFlux — scan a station QR, earn points on every fill-up (₹10 = 1 point), and redeem a single-use ₹150 voucher at 150 points.
 A vehicle owner fills the fuel, scans the station QR code after a fuel fill-up, submits their details and fill-up amount, earns reward points proportional to the fill-up amount, and redeems a single-use ₹150 voucher at 150 points.
 
-Live on: http://65.1.249.98
+*Live demo*: http://65.1.249.98
+*API docs (Swagger)*: http://65.1.249.98/docs
+*Repository*: https://github.com/anushkakashyap31/FuelFlux-QR-Based-Loyalty-Rewards
+
+## Features
+
+1. Station-specific QR codes that pre-fill the station reference
+2. Points, progress and history shown after each fill-up
+3. Vehicle numbers normalised (mp 09-ab 1234 → MP09AB1234)
+4. Idempotent submissions, so a retry does not credit points twice
+5. Single-use voucher codes, with surplus points carried over
+6. Transaction ledger and masked address in public responses
 
 ## How it works
 
@@ -72,30 +83,50 @@ fallback for `/scan`, `/lookup`, …), so the whole product is **one container**
 plus PostgreSQL — simple to deploy on a single EC2 instance and easy for
 FuelFlux to host behind their existing gateway later.
 
-## Run locally (without Docker)
+## How to Run locally 
 
-Backend:
+1. Clone the Repository:
 
-    cd backend
-    python -m venv .venv
-    .venv\Scripts\Activate.ps1
-    pip install -r requirements.txt
-    python -m app.seed
-    uvicorn app.main:app --reload --port 8000
+```bash
+git clone https://github.com/anushkakashyap31/FuelFlux-QR-Based-Loyalty-Rewards
+cd FuelFlux-QR-Based-Loyalty-Rewards
+```
 
-Frontend (in a second terminal):
+# Without Docker 
 
-    cd frontend
-    npm install
-    npm run dev
+2. Run Backend:
+```bash
+cd backend
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m app.seed
+uvicorn app.main:app --reload --port 8000
+```
+
+3. Run Frontend (in a second terminal):
+```bash
+cd frontend
+npm install
+npm run dev
+```
 
 Open http://localhost:5173. API docs: http://localhost:8000/docs
 
-## Run tests
+# With Docker
+```bash
+cp .env.example .env
+docker compose up --build
+```
 
-    cd backend
-    pip install -r requirements-dev.txt
-    python -m pytest -q
+Open http://localhost:8000 (API docs at /docs). Migrations and seed data run on startup.
+
+## How to Run tests
+```bash
+cd backend
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
 
 ## Guided demo 
 
@@ -246,3 +277,9 @@ This module is deliberately decoupled so FuelFlux can adopt it in stages:
 Configuration is environment-driven and the API is versioned (`/api/v1`), so
 reward economics can change per campaign or station group without code
 changes, and future contract changes can ship as `/api/v2`.
+
+## Assumptions and current limitations
+1. The customer enters the fill-up amount; it is not yet verified against pump records.
+2. A vehicle number is the only identity, so anyone who knows it can view history or redeem.
+3. Voucher consumption and station statistics have no staff authentication.
+4. The demo runs over HTTP, so please use sample data only.
