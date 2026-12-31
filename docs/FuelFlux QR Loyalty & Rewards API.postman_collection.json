@@ -1,0 +1,462 @@
+{
+  "info": {
+    "_postman_id": "9093bbdd-59bd-4e89-aa3c-918bc0c0665c",
+    "name": "FuelFlux QR Loyalty & Rewards API",
+    "description": "Standalone QR-Based Fuel Loyalty & Rewards module. Set baseUrl to http://localhost:8000 locally or your AWS EC2 URL in production. Reward defaults: 1 point per ₹10, 150 points = ₹150 voucher.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "43055200"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Stations",
+      "item": [
+        {
+          "name": "List stations",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/stations",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "stations"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Station QR code (JSON + data URI)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rewards/qr/{{stationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rewards",
+                "qr",
+                "{{stationId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Station QR code (PNG)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rewards/qr/{{stationId}}?format=png",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rewards",
+                "qr",
+                "{{stationId}}"
+              ],
+              "query": [
+                {
+                  "key": "format",
+                  "value": "png"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Station summary (admin demo)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/stations/{{stationId}}/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "stations",
+                "{{stationId}}",
+                "summary"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Unknown station QR (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rewards/qr/FF-STN-999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rewards",
+                "qr",
+                "FF-STN-999"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Earn points",
+      "item": [
+        {
+          "name": "Scan / submit fill-up (happy path)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_name\": \"Aarav Sharma\",\n  \"vehicle_number\": \"mp 09-ab 1234\",\n  \"vehicle_status\": \"Active\",\n  \"address\": \"Vijay Nagar, Indore\",\n  \"fill_up_amount\": 500,\n  \"station_id\": \"{{stationId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rewards/scan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rewards",
+                "scan"
+              ]
+            },
+            "description": "Vehicle number is normalized to MP09AB1234. ₹500 earns 50 points at the default rate. Re-sending with the SAME Idempotency-Key replays the original response without double-crediting."
+          },
+          "response": []
+        },
+        {
+          "name": "Scan with invalid amount (422)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_name\": \"Aarav Sharma\",\n  \"vehicle_number\": \"MP09AB1234\",\n  \"vehicle_status\": \"Active\",\n  \"address\": \"Vijay Nagar, Indore\",\n  \"fill_up_amount\": -100,\n  \"station_id\": \"{{stationId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rewards/scan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rewards",
+                "scan"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Scan with ineligible vehicle status (403)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_name\": \"Demo Suspended\",\n  \"vehicle_number\": \"MP09ZZ9999\",\n  \"vehicle_status\": \"Suspended\",\n  \"address\": \"Indore\",\n  \"fill_up_amount\": 500,\n  \"station_id\": \"{{stationId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rewards/scan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rewards",
+                "scan"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Scan at unknown station (404)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customer_name\": \"Aarav Sharma\",\n  \"vehicle_number\": \"MP09AB1234\",\n  \"vehicle_status\": \"Active\",\n  \"address\": \"Vijay Nagar, Indore\",\n  \"fill_up_amount\": 500,\n  \"station_id\": \"FF-STN-999\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rewards/scan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rewards",
+                "scan"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Rewards lookup & redemption",
+      "item": [
+        {
+          "name": "Get vehicle rewards + history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rewards/{{vehicleNumber}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rewards",
+                "{{vehicleNumber}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Unknown vehicle (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rewards/MP00XX0000",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rewards",
+                "MP00XX0000"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Redeem 150 points for ₹150 voucher",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicle_number\": \"{{vehicleNumber}}\",\n  \"station_id\": \"{{stationId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rewards/redeem",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rewards",
+                "redeem"
+              ]
+            },
+            "description": "Deducts exactly the threshold; excess points roll over. Copy the returned voucher_code into the voucherCode variable."
+          },
+          "response": []
+        },
+        {
+          "name": "Verify voucher (no consume)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rewards/vouchers/{{voucherCode}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rewards",
+                "vouchers",
+                "{{voucherCode}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Consume voucher at station",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"station_id\": \"{{stationId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rewards/vouchers/{{voucherCode}}/consume",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rewards",
+                "vouchers",
+                "{{voucherCode}}",
+                "consume"
+              ]
+            },
+            "description": "Single-use: a second consume returns 409."
+          },
+          "response": []
+        },
+        {
+          "name": "Consume same voucher again (409)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"station_id\": \"{{stationId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/rewards/vouchers/{{voucherCode}}/consume",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rewards",
+                "vouchers",
+                "{{voucherCode}}",
+                "consume"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000"
+    },
+    {
+      "key": "stationId",
+      "value": "FF-STN-001"
+    },
+    {
+      "key": "vehicleNumber",
+      "value": "MP09AB1234"
+    },
+    {
+      "key": "voucherCode",
+      "value": "FF-XXXX-XXXX"
+    }
+  ]
+}
