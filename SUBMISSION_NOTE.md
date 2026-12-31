@@ -47,3 +47,10 @@ Extra points roll over after redemption.
 - 28 backend tests covering points, returning vehicles, threshold,
   idempotency and double-redemption prevention
 - Docker, GitHub Actions CI and AWS EC2 deployment
+
+## Current limitations
+- No staff or customer authentication; anyone with a vehicle number can view history or redeem.
+- Fill-up amounts are not verified against pump records.
+- Idempotency-Key is optional for direct API clients.
+- Row locking works on PostgreSQL only and has no automated concurrency tests.
+- The demo runs over HTTP, so please use sample data only.

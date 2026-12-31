@@ -130,7 +130,7 @@ pip install -r requirements-dev.txt
 python -m pytest -q
 ```
 
-## Guided demo 
+## Guided Demo 
 
 Seed data includes three stations and a demo vehicle that is **one fill-up
 away from a reward**:
@@ -252,33 +252,6 @@ Docker image build on every push.
 
 Live: http://65.1.249.98
 
-## Integrating into FuelFlux
-
-This module is deliberately decoupled so FuelFlux can adopt it in stages:
-
-1. **Standalone first**: deploy as-is; stations print the QR codes
-   (`GET /api/v1/rewards/qr/{stationId}?format=png`), drivers use the mobile
-   web form — no app install, no new hardware, consistent with FuelFlux's
-   "no special hardware required" station pitch.
-2. **Station portal hooks**: `GET /api/v1/stations/{id}/summary` feeds points
-   issued/redeemed and recent transactions into the station dashboard;
-   voucher consume gives operators a verification step at the pump.
-3. **Driver app / account linking**: map `vehicle_number` to the FuelFlux user
-   account, surface balance/progress in the app, and let slot-booking or
-   payment confirmation create fill-up transactions server-to-server instead
-   of manual amount entry.
-4. **CRM & promotions**: the transaction ledger supports segmentation
-   (frequent vs. lapsed vehicles), targeted offers, and retention analytics —
-   the same language as FuelFlux's existing CRM & Loyalty offering.
-5. **Production hardening before real money**: add authentication/OTP for
-   vehicle lookup (vehicle number alone is an identifier, not a secret),
-   signed station QR payloads, rate limiting, amount verification against
-   POS/payment records, voucher expiry policy, and managed PostgreSQL
-   (RDS) with backups.
-
-Configuration is environment-driven and the API is versioned (`/api/v1`), so
-reward economics can change per campaign or station group without code
-changes, and future contract changes can ship as `/api/v2`.
 
 ## Assumptions and current limitations
 1. The customer enters the fill-up amount; it is not yet verified against pump records.
