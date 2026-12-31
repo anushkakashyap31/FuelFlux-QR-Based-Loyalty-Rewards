@@ -124,8 +124,13 @@ def get_active_station(db: Session, station_id: str) -> Station:
     return station
 
 
-def get_vehicle(db: Session, vehicle_number: str) -> Vehicle:
-    vehicle = db.scalar(select(Vehicle).where(Vehicle.vehicle_number == vehicle_number))
+def get_vehicle(db: Session, vehicle_number: str, lock: bool = False) -> Vehicle:
+    query = select(Vehicle).where(Vehicle.vehicle_number == vehicle_number)
+    if lock and db.bind is not None and db.bind.dialect.name == "postgresql":
+        # Row lock until commit: concurrent redeems/scans queue up instead
+        # of reading the same balance. SQLite has no row locks, so skip.
+        query = query.with_for_update()
+    vehicle = db.scalar(query)
     if vehicle is None:
         raise ApiError(
             404, "VEHICLE_NOT_FOUND", f"No rewards account for vehicle '{vehicle_number}'."
@@ -189,7 +194,10 @@ def scan_reward(
 
     points = calculate_points(payload.fill_up_amount, settings.reward_earn_rate_per_inr)
 
-    vehicle = db.scalar(select(Vehicle).where(Vehicle.vehicle_number == vehicle_number))
+    vehicle_query = select(Vehicle).where(Vehicle.vehicle_number == vehicle_number)
+    if db.bind is not None and db.bind.dialect.name == "postgresql":
+        vehicle_query = vehicle_query.with_for_update()
+    vehicle = db.scalar(vehicle_query)
     if vehicle is None:
         vehicle = Vehicle(
             vehicle_number=vehicle_number,
@@ -203,7 +211,14 @@ def scan_reward(
     else:
         # Keep the profile current with the latest scan details.
         vehicle.customer_name = payload.customer_name
-        vehicle.vehicle_status = payload.vehicle_status
+        if vehicle.vehicle_status != VehicleStatus.ACTIVE:
+            # The stored status wins: a customer cannot reactivate a
+            # suspended/inactive vehicle by selecting "Active" in the form.
+            raise ApiError(
+                403,
+                "VEHICLE_INELIGIBLE",
+                "This vehicle is not eligible to earn points.",
+            )
         vehicle.address = payload.address
 
     vehicle.points_balance += points
@@ -305,7 +320,7 @@ def _generate_voucher_code(db: Session) -> str:
 
 
 def redeem_reward(db: Session, payload: RedeemRequest, settings: Settings) -> dict:
-    vehicle = get_vehicle(db, normalize_vehicle_number(payload.vehicle_number))
+    vehicle = get_vehicle(db, normalize_vehicle_number(payload.vehicle_number), lock=True)
     station = get_active_station(db, payload.station_id) if payload.station_id else None
 
     if vehicle.vehicle_status != VehicleStatus.ACTIVE:
@@ -351,9 +366,12 @@ def redeem_reward(db: Session, payload: RedeemRequest, settings: Settings) -> di
     return response
 
 
-def get_voucher(db: Session, code: str) -> Redemption:
+def get_voucher(db: Session, code: str, lock: bool = False) -> Redemption:
     normalized = (code or "").strip().upper()
-    redemption = db.scalar(select(Redemption).where(Redemption.voucher_code == normalized))
+    query = select(Redemption).where(Redemption.voucher_code == normalized)
+    if lock and db.bind is not None and db.bind.dialect.name == "postgresql":
+        query = query.with_for_update()
+    redemption = db.scalar(query)
     if redemption is None:
         raise ApiError(404, "VOUCHER_NOT_FOUND", f"Voucher '{normalized}' was not found.")
     return redemption
@@ -364,7 +382,7 @@ def verify_voucher(db: Session, code: str) -> dict:
 
 
 def consume_voucher(db: Session, code: str, station_id: str | None) -> dict:
-    redemption = get_voucher(db, code)
+    redemption = get_voucher(db, code, lock=True)
     station = get_active_station(db, station_id) if station_id else None
     if redemption.status == RedemptionStatus.CONSUMED:
         raise ApiError(409, "VOUCHER_ALREADY_CONSUMED", "This voucher has already been consumed.")

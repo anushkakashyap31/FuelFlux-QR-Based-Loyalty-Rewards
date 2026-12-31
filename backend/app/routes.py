@@ -6,6 +6,7 @@ declared before /rewards/{vehicle_number} so they are never captured by it.
 
 from fastapi import APIRouter, Depends, Header, Query
 from fastapi.responses import JSONResponse, Response
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import services
@@ -45,7 +46,14 @@ def scan(
     settings: Settings = Depends(get_settings),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ) -> JSONResponse:
-    response, replayed = services.scan_reward(db, payload, settings, idempotency_key)
+    try:
+        response, replayed = services.scan_reward(db, payload, settings, idempotency_key)
+    except IntegrityError:
+        # A concurrent request inserted the same idempotency key or vehicle
+        # first. Roll back and retry: the retry sees the stored record and
+        # returns the original response instead of a 500.
+        db.rollback()
+        response, replayed = services.scan_reward(db, payload, settings, idempotency_key)
     headers = {"Idempotent-Replay": "true"} if replayed else {}
     return JSONResponse(content=response, headers=headers)
 
