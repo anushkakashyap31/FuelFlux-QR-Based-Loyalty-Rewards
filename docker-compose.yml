@@ -39,6 +39,7 @@ services:
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8000}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
       SEED_ON_STARTUP: ${SEED_ON_STARTUP:-true}
+      STATION_PIN: ${STATION_PIN:-1234}
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-fuelflux}:${POSTGRES_PASSWORD:-change-me-in-production}@db:5432/${POSTGRES_DB:-fuelflux_rewards}
 
 volumes:
