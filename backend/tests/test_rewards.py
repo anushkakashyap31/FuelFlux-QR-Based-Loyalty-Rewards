@@ -50,7 +50,7 @@ def test_normalize_and_mask_helpers():
 # Scan / earn
 # --------------------------------------------------------------------------- #
 def test_scan_new_vehicle_earns_points(client):
-    response = client.post("/api/v1/rewards/scan", json=scan_payload())
+    response = client.post("/api/v1/rewards/scan", json=scan_payload(), headers={"Idempotency-Key": "test-key-1"})
     assert response.status_code == 200
     body = response.json()
     assert body["points_earned"] == 50
@@ -70,10 +70,11 @@ def test_scan_new_vehicle_earns_points(client):
 
 
 def test_scan_normalizes_vehicle_and_accumulates_for_returning_vehicle(client):
-    client.post("/api/v1/rewards/scan", json=scan_payload(vehicle_number="mp-09 xy 9999"))
+    client.post("/api/v1/rewards/scan", json=scan_payload(vehicle_number="mp-09 xy 9999"), headers={"Idempotency-Key": "test-key-2"})
     response = client.post(
         "/api/v1/rewards/scan",
         json=scan_payload(vehicle_number="MP09XY9999", fill_up_amount=700),
+        headers={"Idempotency-Key": "test-key-returning"},
     )
     assert response.json()["vehicle"]["vehicle_number"] == "MP09XY9999"
     assert response.json()["vehicle"]["points_balance"] == 120
@@ -89,6 +90,7 @@ def test_demo_vehicle_reaches_threshold_with_one_300_fillup(client):
         json=scan_payload(
             customer_name="Aarav Sharma", vehicle_number="MP09AB1234", fill_up_amount=300
         ),
+        headers={"Idempotency-Key": "test-key-demo"},
     )
     body = response.json()
     assert body["vehicle"]["points_balance"] == 150
@@ -99,13 +101,13 @@ def test_demo_vehicle_reaches_threshold_with_one_300_fillup(client):
 
 @pytest.mark.parametrize("amount", [0, -50, 100001])
 def test_scan_invalid_amount_is_422_with_envelope(client, amount):
-    response = client.post("/api/v1/rewards/scan", json=scan_payload(fill_up_amount=amount))
+    response = client.post("/api/v1/rewards/scan", json=scan_payload(fill_up_amount=amount), headers={"Idempotency-Key": "test-key-3"})
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
 def test_scan_invalid_vehicle_number_is_422(client):
-    response = client.post("/api/v1/rewards/scan", json=scan_payload(vehicle_number="!!"))
+    response = client.post("/api/v1/rewards/scan", json=scan_payload(vehicle_number="!!"), headers={"Idempotency-Key": "test-key-4"})
     assert response.status_code == 422
     assert response.json()["error"]["code"] == "INVALID_VEHICLE_NUMBER"
 
@@ -113,7 +115,9 @@ def test_scan_invalid_vehicle_number_is_422(client):
 @pytest.mark.parametrize("status", ["Inactive", "Suspended"])
 def test_scan_ineligible_vehicle_is_403(client, status):
     response = client.post(
-        "/api/v1/rewards/scan", json=scan_payload(vehicle_status=status)
+        "/api/v1/rewards/scan",
+        json=scan_payload(vehicle_status=status),
+        headers={"Idempotency-Key": f"test-key-status-{status}"},
     )
     assert response.status_code == 403
     assert response.json()["error"]["code"] == "VEHICLE_INELIGIBLE"
@@ -122,7 +126,7 @@ def test_scan_ineligible_vehicle_is_403(client, status):
 
 
 def test_scan_unknown_station_is_404(client):
-    response = client.post("/api/v1/rewards/scan", json=scan_payload(station_id="FF-STN-999"))
+    response = client.post("/api/v1/rewards/scan", json=scan_payload(station_id="FF-STN-999"), headers={"Idempotency-Key": "test-key-5"})
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "STATION_NOT_FOUND"
 
@@ -174,7 +178,7 @@ def test_lookup_unknown_vehicle_is_404(client):
 # --------------------------------------------------------------------------- #
 def test_redeem_rollover_and_voucher_lifecycle(client):
     # Earn 170 points in one fill-up, redeem 150, keep 20.
-    client.post("/api/v1/rewards/scan", json=scan_payload(fill_up_amount=1700))
+    client.post("/api/v1/rewards/scan", json=scan_payload(fill_up_amount=1700), headers={"Idempotency-Key": "test-key-6"})
     response = client.post(
         "/api/v1/rewards/redeem",
         json={"vehicle_number": "MP09XY9999", "station_id": STATION},
@@ -205,7 +209,7 @@ def test_redeem_rollover_and_voucher_lifecycle(client):
 
     profile = client.get("/api/v1/rewards/MP09XY9999").json()
     assert profile["vehicle"]["points_balance"] == 20
-    assert profile["history"]["redemptions"][0]["voucher_code"] == code
+    assert profile["history"]["redemptions"][0]["voucher_code"] == f"FF-****-{code.split(chr(45))[2]}"  # masked in lookup
 
 
 def test_redeem_insufficient_points_is_409(client):
@@ -254,7 +258,7 @@ def test_stations_list_and_summary(client):
     stations = client.get("/api/v1/stations").json()["stations"]
     assert [s["id"] for s in stations] == ["FF-STN-001", "FF-STN-002", "FF-STN-003"]
 
-    client.post("/api/v1/rewards/scan", json=scan_payload(fill_up_amount=1700))
+    client.post("/api/v1/rewards/scan", json=scan_payload(fill_up_amount=1700), headers={"Idempotency-Key": "test-key-7"})
     redeemed = client.post(
         "/api/v1/rewards/redeem",
         json={"vehicle_number": "MP09XY9999", "station_id": STATION},
@@ -280,3 +284,53 @@ def test_stations_list_and_summary(client):
 def test_health_endpoints(client):
     assert client.get("/health").json()["status"] == "ok"
     assert client.get("/api/v1/health").json()["status"] == "ok"
+
+
+# --------------------------------------------------------------------------- #
+# Security hardening
+# --------------------------------------------------------------------------- #
+def test_scan_without_idempotency_key_is_422(client):
+    response = client.post("/api/v1/rewards/scan", json=scan_payload())
+    assert response.status_code == 422
+
+
+def test_lookup_history_masks_voucher_code(client):
+    client.post(
+        "/api/v1/rewards/scan",
+        json=scan_payload(fill_up_amount=1700),
+        headers={"Idempotency-Key": "test-key-mask"},
+    )
+    redeem = client.post(
+        "/api/v1/rewards/redeem", json={"vehicle_number": "MP09XY9999"}
+    )
+    full_code = redeem.json()["voucher_code"]
+    lookup = client.get("/api/v1/rewards/MP09XY9999")
+    masked = lookup.json()["history"]["redemptions"][0]["voucher_code"]
+    assert masked != full_code
+    assert masked.startswith("FF-****-")
+
+
+def test_station_summary_requires_pin_when_configured(client):
+    from app.config import Settings, get_settings
+    from app.main import app
+
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        database_url="sqlite:///./fuelflux-test-default.db",
+        public_base_url="http://testserver",
+        station_pin="1234",
+    )
+    assert client.get(f"/api/v1/stations/{STATION}/summary").status_code == 401
+    assert (
+        client.get(
+            f"/api/v1/stations/{STATION}/summary",
+            headers={"X-Station-PIN": "9999"},
+        ).status_code
+        == 401
+    )
+    assert (
+        client.get(
+            f"/api/v1/stations/{STATION}/summary",
+            headers={"X-Station-PIN": "1234"},
+        ).status_code
+        == 200
+    )

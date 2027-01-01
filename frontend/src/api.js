@@ -249,12 +249,12 @@ export async function redeemReward({ vehicleNumber, stationId }) {
 }
 
 /** POST /api/v1/rewards/vouchers/{code}/consume */
-export async function consumeVoucher(code, stationId) {
+export async function consumeVoucher(code, stationId, stationPin) {
   const body = {};
   if (stationId) body.station_id = stationId;
   const data = await request(
     `/api/v1/rewards/vouchers/${encodeURIComponent(code)}/consume`,
-    { method: 'POST', body },
+    { method: 'POST', body, headers: stationPin ? { 'X-Station-PIN': stationPin } : {} },
   );
   const voucher = data?.voucher && typeof data.voucher === 'object' ? data.voucher : data;
   return {
@@ -273,9 +273,10 @@ export async function consumeVoucher(code, stationId) {
 }
 
 /** GET /api/v1/stations/{stationId}/summary */
-export async function getStationSummary(stationId) {
+export async function getStationSummary(stationId, stationPin) {
   const data = await request(
     `/api/v1/stations/${encodeURIComponent(stationId)}/summary`,
+    { headers: stationPin ? { 'X-Station-PIN': stationPin } : {} },
   );
   const recent = data?.recent_transactions || data?.recent || [];
   return {

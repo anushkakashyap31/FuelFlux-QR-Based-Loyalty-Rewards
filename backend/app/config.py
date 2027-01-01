@@ -29,6 +29,9 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
     public_base_url: str = "http://localhost:8000"
     seed_on_startup: bool = False
+    # Station-owner PIN for the summary/consume endpoints. When set, those
+    # endpoints require the X-Station-PIN header; customers never need it.
+    station_pin: str | None = None
     # Optional path to the built frontend (frontend/dist). When unset, the
     # app auto-detects ../frontend/dist relative to the backend directory.
     frontend_dist_dir: str | None = None

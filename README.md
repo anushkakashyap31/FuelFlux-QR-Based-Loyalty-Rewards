@@ -9,6 +9,8 @@ A vehicle owner fills the fuel, scans the station QR code after a fuel fill-up, 
 
 **Repository**: https://github.com/anushkakashyap31/FuelFlux-QR-Based-Loyalty-Rewards
 
+**Station view demo PIN**: 1234
+
 ## Features
 
 1. Station-specific QR codes that pre-fill the station reference
@@ -17,6 +19,8 @@ A vehicle owner fills the fuel, scans the station QR code after a fuel fill-up, 
 4. Idempotent submissions, so a retry does not credit points twice
 5. Single-use voucher codes, with surplus points carried over
 6. Transaction ledger and masked address in public responses
+7. Station dashboard protected by a station PIN — all-vehicle data is visible only to the pump owner
+8. Voucher codes masked in lookup history (FF-****-KJEX); the full code is shown only on the redeem ticket
 
 ## How it works
 
@@ -152,9 +156,10 @@ Demo vehicles: `MP09AB1234` (Aarav Sharma, Active, **120 points** from
 3. On the success screen (or **My Rewards** lookup for `MP09AB1234`), click
    **Redeem ₹150 reward**. You get a single-use voucher like `FF-2AZG-CL5U`
    and the balance drops by exactly 150 (excess points would roll over).
-4. Go to the **Station** view, paste the voucher code, and consume it.
-   Consume it a second time — the API rejects it with `409
-   VOUCHER_ALREADY_CONSUMED`.
+4. Go to the **Station** view, enter the demo PIN `1234`, paste the
+   voucher code, and consume it. Consume it a second time — the API
+   rejects it with `409 VOUCHER_ALREADY_CONSUMED`. Without the PIN,
+   the station data and consume action return `401`.
 5. Try the edge cases: amount `-100` (`422`), vehicle `MP09CD5678` with
    status `Suspended` (`403`), station `FF-STN-999` (`404`), and re-submitting
    step 2 with the same `Idempotency-Key` in Postman/cURL (no double credit).
@@ -255,6 +260,6 @@ Live: http://65.1.249.98
 
 ## Assumptions and current limitations
 1. The customer enters the fill-up amount; it is not yet verified against pump records.
-2. A vehicle number is the only identity, so anyone who knows it can view history or redeem.
-3. Voucher consumption and station statistics have no staff authentication.
+2. A vehicle number is the only customer identity, so anyone who knows it can view that vehicle's history; voucher codes are masked, and production should add OTP login.
+3. Station statistics and voucher consumption are protected by a station PIN; production should use per-station staff accounts.
 4. The demo runs over HTTP, so please use sample data only.

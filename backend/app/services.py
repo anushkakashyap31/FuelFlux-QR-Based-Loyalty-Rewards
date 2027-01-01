@@ -75,6 +75,19 @@ def mask_address(address: str) -> str:
     return f"{masked_head},{tail}" if sep else masked_head
 
 
+def mask_voucher_code(code: str) -> str:
+    """Hide most of a voucher code in public lookup history.
+
+    "FF-2AZG-CL5U" -> "FF-****-CL5U". The full code is only returned by
+    the redeem response, so knowing a vehicle number is not enough to
+    steal an unused voucher.
+    """
+    parts = (code or "").split("-")
+    if len(parts) == 3:
+        return f"{parts[0]}-****-{parts[2]}"
+    return "****"
+
+
 def iso_utc(value: datetime | None) -> str | None:
     """Serialise a datetime as a UTC ISO-8601 string with a Z suffix."""
     if value is None:
@@ -288,7 +301,10 @@ def vehicle_profile(db: Session, raw_vehicle_number: str, settings: Settings) ->
                 }
                 for txn in fill_ups
             ],
-            "redemptions": [redemption_dict(r) for r in redemptions],
+            "redemptions": [
+                {**redemption_dict(r), "voucher_code": mask_voucher_code(r.voucher_code)}
+                for r in redemptions
+            ],
         },
     }
 

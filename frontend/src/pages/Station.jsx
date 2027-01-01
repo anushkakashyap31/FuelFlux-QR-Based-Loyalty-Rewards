@@ -30,22 +30,26 @@ export default function Station() {
   const [loadingStations, setLoadingStations] = useState(true);
   const [loadingSummary, setLoadingSummary] = useState(false);
 
+  const [pin, setPin] = useState('');
+  const [unlocked, setUnlocked] = useState(false);
   const [voucherCode, setVoucherCode] = useState('');
   const [consuming, setConsuming] = useState(false);
   const [consumeError, setConsumeError] = useState('');
   const [consumeResult, setConsumeResult] = useState(null);
 
-  const loadSummary = useCallback(async (stationId) => {
+  const loadSummary = useCallback(async (stationId, stationPin) => {
     if (!stationId) return;
     setLoadingSummary(true);
     setError('');
     try {
-      setSummary(await getStationSummary(stationId));
+      setSummary(await getStationSummary(stationId, stationPin));
+      return true;
     } catch (err) {
       setSummary(null);
       setError(
         err.message || 'We could not load this station’s summary. Please try again.',
       );
+      return false;
     } finally {
       setLoadingSummary(false);
     }
@@ -60,7 +64,6 @@ export default function Station() {
         setStations(list);
         if (list.length) {
           setSelectedId(list[0].id);
-          loadSummary(list[0].id);
         }
       } catch (err) {
         if (!cancelled) {
@@ -83,7 +86,7 @@ export default function Station() {
     setSelectedId(id);
     setConsumeResult(null);
     setConsumeError('');
-    loadSummary(id);
+    if (unlocked) loadSummary(id, pin);
   }
 
   async function handleConsume(event) {
@@ -97,11 +100,11 @@ export default function Station() {
     setConsumeError('');
     setConsumeResult(null);
     try {
-      const result = await consumeVoucher(code, selectedId || undefined);
+      const result = await consumeVoucher(code, selectedId || undefined, pin || undefined);
       setConsumeResult(result);
       setVoucherCode('');
       // Refresh the counters so the dashboard reflects the redemption.
-      if (selectedId) loadSummary(selectedId);
+      if (selectedId) loadSummary(selectedId, pin || undefined);
     } catch (err) {
       setConsumeError(
         err.message || 'That voucher could not be verified. Please check the code.',
@@ -109,6 +112,14 @@ export default function Station() {
     } finally {
       setConsuming(false);
     }
+  }
+
+  async function handleUnlock(event) {
+    event.preventDefault();
+    if (!selectedId) return;
+    setError('');
+    const ok = await loadSummary(selectedId, pin || undefined);
+    setUnlocked(Boolean(ok));
   }
 
   const selectedStation = stations.find((s) => s.id === selectedId);
@@ -159,6 +170,35 @@ export default function Station() {
       </div>
 
       <div className="mt-6 space-y-6">
+        {!unlocked ? (
+          <form onSubmit={handleUnlock} className="card mx-auto max-w-md">
+            <h2 className="text-lg font-bold text-charcoal">Station owner access</h2>
+            <p className="mt-1 text-sm text-stone-500">
+              Enter the station PIN to view fill-ups, points and customer
+              transactions. Customers do not need a PIN.
+            </p>
+            <p className="mt-2 text-xs text-stone-400">
+              Demo PIN: 1234
+            </p>
+            <label htmlFor="stationPin" className="field-label mt-4">
+              Station PIN
+            </label>
+            <input
+              id="stationPin"
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              className="field-input"
+              value={pin}
+              onChange={(event) => setPin(event.target.value)}
+              placeholder="Enter PIN"
+            />
+            <button type="submit" className="btn-primary mt-4 w-full" disabled={!selectedId}>
+              Unlock station view
+            </button>
+          </form>
+        ) : null}
+
         <ErrorBanner message={error} title="Station summary unavailable" />
 
         {loadingSummary && !summary ? (

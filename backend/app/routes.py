@@ -31,7 +31,24 @@ def list_stations(db: Session = Depends(get_db)) -> dict:
     return {"stations": services.list_stations(db)}
 
 
-@router.get("/stations/{station_id}/summary")
+def require_station_pin(
+    settings: Settings = Depends(get_settings),
+    station_pin: str | None = Header(default=None, alias="X-Station-PIN"),
+) -> None:
+    """Owner-only guard for station data and voucher consumption.
+
+    Active only when STATION_PIN is configured (production). Local/demo
+    runs without a PIN stay open so the flow can be tried quickly.
+    """
+    if settings.station_pin and station_pin != settings.station_pin:
+        raise ApiError(
+            401,
+            "STATION_PIN_REQUIRED",
+            "A valid station PIN is required for this action.",
+        )
+
+
+@router.get("/stations/{station_id}/summary", dependencies=[Depends(require_station_pin)])
 def station_summary(station_id: str, db: Session = Depends(get_db)) -> dict:
     return services.station_summary(db, station_id)
 
@@ -44,7 +61,7 @@ def scan(
     payload: ScanRequest,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
-    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    idempotency_key: str = Header(..., alias="Idempotency-Key", min_length=1),
 ) -> JSONResponse:
     try:
         response, replayed = services.scan_reward(db, payload, settings, idempotency_key)
@@ -88,7 +105,7 @@ def verify_voucher(code: str, db: Session = Depends(get_db)) -> dict:
     return services.verify_voucher(db, code)
 
 
-@router.post("/rewards/vouchers/{code}/consume")
+@router.post("/rewards/vouchers/{code}/consume", dependencies=[Depends(require_station_pin)])
 def consume_voucher(
     code: str,
     payload: ConsumeVoucherRequest | None = None,
